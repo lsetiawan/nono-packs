@@ -4,7 +4,7 @@ Don's [nono] packs for sandboxing AI coding agents.
 
 | Pack | Description |
 | --- | --- |
-| [claude-untrusted] | Claude Code profile for exploring untrusted repositories: isolated config, no host credentials, Anthropic-only network, sandboxed OAuth login |
+| [claude-untrusted] | Claude Code profile for exploring untrusted repositories: isolated config, no host credentials, Anthropic-only network, git clone from GitHub and GitLab, sandboxed OAuth login |
 
 Install a pack with `nono pull lsetiawan/<pack>`. See each pack's README for
 details.
