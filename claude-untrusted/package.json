@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "name": "claude-untrusted",
+  "version": "0.1.0",
+  "description": "Claude Code profile for exploring untrusted repositories: isolated config, no host credentials, Anthropic-only network, sandboxed OAuth login.",
+  "license": "Apache-2.0",
+  "platforms": [
+    "macos"
+  ],
+  "min_nono_version": "0.81.0",
+  "artifacts": [
+    {
+      "type": "profile",
+      "path": "policy.json",
+      "install_as": "claude-untrusted"
+    },
+    {
+      "type": "plugin",
+      "path": "README.md"
+    },
+    {
+      "type": "plugin",
+      "path": "LICENSE"
+    },
+    {
+      "type": "plugin",
+      "path": "bin/ensure-dirs.sh"
+    }
+  ]
+}
