@@ -25,11 +25,19 @@ write to besides its own private Claude config.
 - **Anthropic-only network.** Outbound traffic is limited to
   `api.anthropic.com`, `claude.ai`, `claude.com` and `platform.claude.com`.
   Direct connections and DNS lookups are blocked.
+- **Git can clone from GitHub and GitLab.** `git` runs in its own nono
+  command sandbox, the only process that can reach `github.com` and
+  `gitlab.com`. Claude, `curl`, `node` and everything else stay on the
+  Anthropic-only allowlist. That sandbox can only touch the working directory
+  and the private temp directory, sees a minimal environment, and ignores
+  your global and system Git config. Any `git` call with `push`, `send-pack`
+  or `send-email` as an argument is refused.
 - **Scrubbed environment.** Only what Claude Code needs for paths, locale and
   the terminal reaches the sandbox. Names that look like secrets (`*TOKEN*`,
   `*KEY*`, `*SECRET*` and so on) are stripped even if allowed.
-- **Private temp directory.** `/private/tmp` and `/private/var/folders` are
-  denied; `TMPDIR` points at `~/.claude-untrusted/tmp`.
+- **Private temp directory.** Everything inside `/private/tmp` and
+  `/private/var/folders` is denied; `TMPDIR` points at
+  `~/.claude-untrusted/tmp`.
 - **No localhost or app launching.** `open_urls` excludes localhost, and
   LaunchServices isn't enabled.
 - **Toolchains are read-only.** Homebrew, the system, and the `node_runtime`
@@ -38,9 +46,19 @@ write to besides its own private Claude config.
 
 ## Trade-offs
 
-- **No cloning or installs inside the sandbox.** GitHub, npm and PyPI are
-  blocked. Clone from a normal terminal first, or add a host for one session
-  with `--allow-domain`. Every host you add is a way out for data.
+- **Cloning is a way out for data.** Code in the sandbox can run `git` with
+  a URL it builds, so it could encode data in a request to a GitHub or GitLab
+  path it controls. Public clones only: no credentials reach `git`, and
+  terminal prompts are disabled, so private repositories fail.
+- **No installs inside the sandbox.** npm and PyPI are blocked. Add a host
+  for one session with `--allow-domain`. Every host you add is a way out for
+  data.
+- **`/private/tmp` names are visible.** The sandbox can list the top level
+  of `/private/tmp`, though not read anything in it. nono puts the `git`
+  shim there, so the whole directory can't be denied.
+- **Noisy `git` output.** `/usr/bin/git` prints `couldn't create cache file
+  ... xcrun_db` because xcrun's cache in `/var/folders` is denied. It's
+  harmless.
 - **Bare `mktemp` fails.** macOS ignores `TMPDIR` for it, and the system temp
   directories are denied.
 - **Separate login.** `~/.claude-untrusted` has its own login; run `/login`
@@ -62,6 +80,19 @@ nono run --profile lsetiawan/claude-untrusted --allow-cwd -- claude
 
 Then run `/login` once.
 
+To have Claude fetch the repository itself, start in an empty directory and
+ask it to clone:
+
+```sh
+mkdir -p ~/untrusted && cd ~/untrusted
+nono run --profile lsetiawan/claude-untrusted --allow-cwd -- claude
+# then: "clone https://github.com/owner/repo and review it"
+```
+
+`git clone`, `fetch`, `pull` and `ls-remote` work against public
+repositories on `github.com` and `gitlab.com`. Clones land in the working
+directory; `git` can't write anywhere else.
+
 To add tools from your own setup, extend the pack in a local profile instead
 of editing it, for example `~/.config/nono/profiles/untrusted-local.json`:
 
@@ -70,6 +101,27 @@ of editing it, for example `~/.config/nono/profiles/untrusted-local.json`:
   "extends": "lsetiawan/claude-untrusted",
   "meta": { "name": "untrusted-local" },
   "filesystem": { "read": ["$HOME/.pixi"] }
+}
+```
+
+The same works for Git hosts. Domains you add here reach only `git`, and the
+pack's `push` refusal still applies:
+
+```json
+{
+  "extends": "lsetiawan/claude-untrusted",
+  "meta": { "name": "untrusted-local" },
+  "command_policies": {
+    "commands": {
+      "git": {
+        "from": {
+          "session": {
+            "sandbox": { "network": { "allow_domain": ["codeberg.org"] } }
+          }
+        }
+      }
+    }
+  }
 }
 ```
 

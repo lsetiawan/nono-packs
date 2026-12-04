@@ -2,8 +2,8 @@
   "extends": "default",
   "meta": {
     "name": "claude-untrusted",
-    "version": "0.1.0",
-    "description": "Claude Code for exploring untrusted repositories: isolated Claude config, no keychain, no host credentials, scrubbed environment, Anthropic-only network, sandboxed OAuth login",
+    "version": "0.2.0",
+    "description": "Claude Code for exploring untrusted repositories: isolated Claude config, no keychain, no host credentials, scrubbed environment, Anthropic-only network, git clone from GitHub and GitLab, sandboxed OAuth login",
     "author": "lsetiawan"
   },
   "groups": {
@@ -35,7 +35,7 @@
       "$HOME/.claude",
       "$HOME/.claude.json",
       "$HOME/.config/gh",
-      "/private/tmp",
+      "/private/tmp/*",
       "/private/var/folders"
     ]
   },
@@ -49,6 +49,53 @@
       "claude.com",
       "platform.claude.com"
     ]
+  },
+  "command_policies": {
+    "commands": {
+      "git": {
+        "executable": "/usr/bin/git",
+        "from": {
+          "session": {
+            "sandbox": {
+              "fs_read": ["$WORKDIR"],
+              "fs_write": ["$WORKDIR", "$HOME/.claude-untrusted/tmp"],
+              "environment": {
+                "allow_vars": ["HOME", "LANG", "LC_*", "LOGNAME", "TERM", "TZ", "USER"],
+                "set_vars": {
+                  "GIT_CONFIG_GLOBAL": "/dev/null",
+                  "GIT_CONFIG_NOSYSTEM": "1",
+                  "GIT_TERMINAL_PROMPT": "0",
+                  "GIT_CONFIG_COUNT": "1",
+                  "GIT_CONFIG_KEY_0": "core.excludesFile",
+                  "GIT_CONFIG_VALUE_0": "/dev/null",
+                  "TMPDIR": "$HOME/.claude-untrusted/tmp"
+                }
+              },
+              "network": {
+                "allow_domain": ["github.com", "gitlab.com"]
+              }
+            },
+            "invocation_policy": {
+              "default": "allow",
+              "deny": [
+                {
+                  "argv": { "contains": ["push"] },
+                  "reason": "the untrusted sandbox may clone and fetch but not push"
+                },
+                {
+                  "argv": { "contains": ["send-pack"] },
+                  "reason": "the untrusted sandbox may clone and fetch but not push"
+                },
+                {
+                  "argv": { "contains": ["send-email"] },
+                  "reason": "the untrusted sandbox may not send mail"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
   },
   "session_hooks": {
     "before": {
