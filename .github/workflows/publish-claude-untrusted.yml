@@ -1,0 +1,72 @@
+# Based on the multi-pack monorepo example in nono's Publishing Packs docs
+# (Apache-2.0): https://nono.sh/docs/cli/features/package-publishing
+# and hackebrot/nono-packs (Apache-2.0). Modified: pack name and paths.
+name: Publish claude-untrusted pack
+on:
+  push:
+    tags: ["claude-untrusted-v*"]
+  workflow_dispatch:
+
+# OIDC identity matches this exact file path and environment; the trusted
+# publisher entry on the registry must be pinned to the same.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: nono-registry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read version from package.json
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION=$(jq -r '.version' claude-untrusted/package.json)
+          if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
+            echo "ERROR: claude-untrusted/package.json is missing a 'version' field"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check tag matches package.json version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          EXPECTED="claude-untrusted-v${VERSION}"
+          if [ "$REF_NAME" != "$EXPECTED" ]; then
+            echo "ERROR: ref '$REF_NAME' does not match package.json version (expected '$EXPECTED')"
+            exit 1
+          fi
+
+      - name: Build files list from package.json
+        id: files
+        run: |
+          set -euo pipefail
+          {
+            echo "package.json"
+            [ -f "claude-untrusted/README.md" ] && echo "README.md"
+            jq -r '.artifacts[].path' "claude-untrusted/package.json"
+          } | sort -u > /tmp/files.txt
+          {
+            echo "files<<EOF"
+            cat /tmp/files.txt
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: nolabs-ai/agent-sign@a3641a5e9f14fdfc7d12bacec63d5f56f4fa1749 # v0.1.0
+        with:
+          publish: "true"
+          package-name: claude-untrusted
+          package-namespace: lsetiawan
+          package-version: ${{ steps.version.outputs.version }}
+          package-path: claude-untrusted
+          nono-version: v0.81.0
+          registry-url: https://registry.nono.sh/api/v1
+          files: ${{ steps.files.outputs.files }}

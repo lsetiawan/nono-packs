@@ -1,0 +1,183 @@
+{
+  "extends": "default",
+  "meta": {
+    "name": "claude-untrusted",
+    "version": "0.1.0",
+    "description": "Claude Code for exploring untrusted repositories: isolated Claude config, no keychain, no host credentials, scrubbed environment, Anthropic-only network, sandboxed OAuth login",
+    "author": "lsetiawan"
+  },
+  "groups": {
+    "include": [
+      "node_runtime",
+      "python_runtime",
+      "unlink_protection"
+    ],
+    "exclude": [
+      "system_write_macos"
+    ]
+  },
+  "security": {
+    "signal_mode": "isolated",
+    "process_info_mode": "isolated",
+    "capability_elevation": false
+  },
+  "filesystem": {
+    "allow": [
+      "$HOME/.claude-untrusted"
+    ],
+    "read": [
+      "$HOME/.local/share/claude"
+    ],
+    "write": [
+      "/dev"
+    ],
+    "deny": [
+      "$HOME/.claude",
+      "$HOME/.claude.json",
+      "$HOME/.config/gh",
+      "/private/tmp",
+      "/private/var/folders"
+    ]
+  },
+  "workdir": {
+    "access": "readwrite"
+  },
+  "network": {
+    "allow_domain": [
+      "api.anthropic.com",
+      "claude.ai",
+      "claude.com",
+      "platform.claude.com"
+    ]
+  },
+  "session_hooks": {
+    "before": {
+      "script": "$PACK_DIR/bin/ensure-dirs.sh",
+      "timeout_secs": 10
+    }
+  },
+  "environment": {
+    "allow_vars": [
+      "COLORTERM",
+      "HOME",
+      "LANG",
+      "LC_*",
+      "LOGNAME",
+      "PATH",
+      "SHELL",
+      "TERM",
+      "TERMINFO",
+      "TERMINFO_DIRS",
+      "TERM_PROGRAM",
+      "TERM_PROGRAM_VERSION",
+      "TZ",
+      "USER",
+      "__CF_USER_TEXT_ENCODING"
+    ],
+    "deny_vars": [
+      "*TOKEN*",
+      "*KEY*",
+      "*SECRET*",
+      "*PASSWORD*",
+      "*CREDENTIAL*",
+      "SSH_*",
+      "AWS_*"
+    ],
+    "case_insensitive_vars": true,
+    "set_vars": {
+      "CLAUDE_CONFIG_DIR": "$HOME/.claude-untrusted",
+      "CLAUDE_CODE_TMPDIR": "$HOME/.claude-untrusted/tmp",
+      "TMPDIR": "$HOME/.claude-untrusted/tmp",
+      "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+      "DISABLE_AUTOUPDATER": "1",
+      "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+      "GIT_CONFIG_GLOBAL": "/dev/null",
+      "GIT_TERMINAL_PROMPT": "0"
+    }
+  },
+  "open_urls": {
+    "allow_origins": [
+      "https://claude.ai",
+      "https://claude.com",
+      "https://platform.claude.com"
+    ],
+    "allow_localhost": false
+  },
+  "diagnostics": {
+    "suppress_system_services": [
+      "forbidden-exec-sugid"
+    ]
+  },
+  "rollback": {
+    "exclude_patterns": [
+      "node_modules",
+      ".next",
+      "__pycache__",
+      "target"
+    ],
+    "exclude_globs": [
+      "*.tmp.[0-9]*.[0-9a-f]*"
+    ]
+  },
+  "credential_providers": {
+    "claude_code": {
+      "type": "oauth_capture",
+      "token_endpoints": [
+        {
+          "host": "https://platform.claude.com",
+          "path": "/v1/oauth/token",
+          "response_fields": [
+            {
+              "path": "access_token",
+              "kind": "opaque"
+            },
+            {
+              "path": "refresh_token",
+              "kind": "opaque"
+            }
+          ],
+          "request_body": "auto",
+          "request_nonce_fields": [
+            "refresh_token"
+          ]
+        }
+      ],
+      "api_hosts": [
+        "https://api.anthropic.com",
+        "https://platform.claude.com"
+      ],
+      "credential_store": {
+        "type": "file_json",
+        "path": "$HOME/.claude-untrusted/.credentials.json",
+        "phantom_fields": [
+          "claudeAiOauth.accessToken",
+          "claudeAiOauth.refreshToken"
+        ]
+      },
+      "helpers": {
+        "status": [
+          "claude",
+          "auth",
+          "status",
+          "--json"
+        ],
+        "login": [
+          "claude",
+          "auth",
+          "login"
+        ],
+        "logout": [
+          "claude",
+          "auth",
+          "logout"
+        ]
+      }
+    }
+  },
+  "credential_routes": [
+    {
+      "name": "claude_code_oauth",
+      "provider": "claude_code"
+    }
+  ]
+}
