@@ -80,6 +80,19 @@ nono run --profile lsetiawan/claude-untrusted --allow-cwd -- claude
 
 Then run `/login` once.
 
+To have Claude fetch the repository itself, start in an empty directory and
+ask it to clone:
+
+```sh
+mkdir -p ~/untrusted && cd ~/untrusted
+nono run --profile lsetiawan/claude-untrusted --allow-cwd -- claude
+# then: "clone https://github.com/owner/repo and review it"
+```
+
+`git clone`, `fetch`, `pull` and `ls-remote` work against public
+repositories on `github.com` and `gitlab.com`. Clones land in the working
+directory; `git` can't write anywhere else.
+
 To add tools from your own setup, extend the pack in a local profile instead
 of editing it, for example `~/.config/nono/profiles/untrusted-local.json`:
 
@@ -88,6 +101,27 @@ of editing it, for example `~/.config/nono/profiles/untrusted-local.json`:
   "extends": "lsetiawan/claude-untrusted",
   "meta": { "name": "untrusted-local" },
   "filesystem": { "read": ["$HOME/.pixi"] }
+}
+```
+
+The same works for Git hosts. Domains you add here reach only `git`, and the
+pack's `push` refusal still applies:
+
+```json
+{
+  "extends": "lsetiawan/claude-untrusted",
+  "meta": { "name": "untrusted-local" },
+  "command_policies": {
+    "commands": {
+      "git": {
+        "from": {
+          "session": {
+            "sandbox": { "network": { "allow_domain": ["codeberg.org"] } }
+          }
+        }
+      }
+    }
+  }
 }
 ```
 
