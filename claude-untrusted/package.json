@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "claude-untrusted",
-  "version": "0.2.0",
+  "version": "2026.12.1",
   "description": "Claude Code profile for exploring untrusted repositories: isolated config, no host credentials, Anthropic-only network, git clone from GitHub and GitLab, sandboxed OAuth login.",
   "license": "Apache-2.0",
   "platforms": [
